@@ -122,7 +122,6 @@ idle: Meow meow meow meow
 idle: You know that new Star Trek show Picard is great, except for the parts where they don't have Robputer in it.
 idle: Don't fight it. Confess quickly! If you hold out too long you could jeopardize your credit rating.
 idle: Yabba dabba doo! I like talking to you!
-idle: Commander Rob wants to know why there's a ham sandwich on the launch manifest. Ask me about the Jump Gate before he gets down here.
 idle: I'm not saying I'm a genius, but I did invent a new type of donair that doesn't make you feel shame or regret.
 pre: dont don't
 pre: cant can't
