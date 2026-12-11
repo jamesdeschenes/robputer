@@ -61,6 +61,7 @@ ElizaBot.prototype.reset = function() {
 	this.mem=[];
 	this.choices = new Map();
 	this.turn = 0;
+	this.lastResearch = null;
 	this.lastCallback = -Infinity;
 	this.followUp = null;
 	this.usedFallback = false;
@@ -408,6 +409,7 @@ ElizaBot.prototype.getMalfunction = function(command) {
 }
 
 ElizaBot.prototype.getIdle = function() {
+	this.lastResearch = null;
 	this.followUp = null;
 	if (this.global.elizaDialogue && this.turn - this.lastCallback >= 3) {
 		const candidates = this.mem.filter(fact => fact.kind && fact.kind !== 'name' && this.turn - fact.lastUsed >= 3);
@@ -420,6 +422,8 @@ ElizaBot.prototype.getIdle = function() {
 }
 
 ElizaBot.prototype._ruleReply = function(text, minimumRank) {
+	const research = this.global.elizaResearchReply?.(text, this);
+	if (research) return research;
 	var rpl='';
 	this.quit=false;
 	// unify text string
