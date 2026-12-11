@@ -22,21 +22,83 @@
     return tile
   }
 
+  function streak (rows) {
+    return {
+      right: sprite(rows),
+      left: sprite(rows.map(row => Array.from(row).reverse().join('')))
+    }
+  }
+
   const layers = [
-    { frames: [sprite(['b'])], areaPerFlake: 2300, speed: 9, sway: 2 },
-    { frames: [sprite(['.i.', 'iwb', '.b.'])], areaPerFlake: 6500, speed: 18, sway: 5 },
+    {
+      frames: [sprite(['b'])],
+      shortStreak: streak(['b.', '.b']),
+      longStreak: streak(['bb.', '..i']),
+      areaPerFlake: 3600, speed: 9, sway: 2
+    },
+    {
+      frames: [sprite(['.i.', 'iwb', '.b.'])],
+      shortStreak: streak(['b..', '.i.', '..w']),
+      longStreak: streak(['bb...', '..iiw']),
+      areaPerFlake: 10000, speed: 18, sway: 5
+    },
     {
       frames: [
         sprite(['..i..', '..w..', 'iwwwb', '..i..', '..b..']),
         sprite(['i...i', '.w.w.', '..w..', '.i.b.', 'b...b'])
       ],
-      areaPerFlake: 19000, speed: 28, sway: 8
+      shortStreak: streak(['b....', '.ii..', '...iw']),
+      longStreak: streak(['bb......', '..iii...', '.....iww']),
+      areaPerFlake: 30000, speed: 28, sway: 8
     }
   ]
 
-  let flakes = []
+  const maxWindSpeed = 10
+  let snowfall = []
   let frame
   let midnightTimer
+  let gust
+
+  function nextGust (time, offset) {
+    const direction = Math.random() < 0.5 ? -1 : 1
+    const storm = Math.random() < 0.2
+    const strength = storm ? 0.7 + 0.3 * Math.random() : Math.random() ** 2
+    const duration = storm ? 20 + 12 * Math.random() : 1 + 6 * strength
+    const averageSpeed = 1 + (maxWindSpeed - 1) * strength
+    const lead = 4 + Math.random() * 4
+    return {
+      start: time + 1 + Math.random() * 4 + lead,
+      duration,
+      lead,
+      clearing: 4 + Math.random() * 4,
+      peakDensity: storm ? 0.7 + 0.3 * Math.random() : 0.06 + 0.4 * strength + 0.16 * Math.random(),
+      averageSpeed: direction * averageSpeed,
+      offset
+    }
+  }
+
+  function smoothStep (fraction) {
+    const t = Math.max(0, Math.min(1, fraction))
+    return t * t * (3 - 2 * t)
+  }
+
+  function snowWeather (time) {
+    const elapsed = time - gust.start
+    const distance = gust.averageSpeed * gust.duration
+    if (elapsed >= gust.duration + gust.clearing) {
+      gust = nextGust(time, gust.offset + distance)
+      return { offset: gust.offset, speed: 0, density: 0 }
+    }
+    // Snow arrives ahead of the wind, holds through its peak, then slowly clears.
+    const buildup = smoothStep((elapsed + gust.lead) / (gust.lead + 0.2 * gust.duration))
+    const clearing = smoothStep((elapsed - 0.6 * gust.duration) / (0.4 * gust.duration + gust.clearing))
+    const progress = Math.max(0, Math.min(1, elapsed / gust.duration))
+    return {
+      offset: gust.offset + distance * smoothStep(progress),
+      speed: 6 * progress * (1 - progress) * gust.averageSpeed,
+      density: gust.peakDensity * buildup * (1 - clearing)
+    }
+  }
 
   function sizeSnow () {
     const scale = Math.max(2, Math.floor(Math.min(window.innerWidth, window.innerHeight) / 256))
@@ -44,30 +106,46 @@
     canvas.height = Math.ceil(window.innerHeight / scale)
     canvas.style.width = (canvas.width * scale) + 'px'
     canvas.style.height = (canvas.height * scale) + 'px'
-    flakes = []
-    for (const layer of layers) {
-      const count = Math.ceil(canvas.width * canvas.height / layer.areaPerFlake)
-      for (let i = 0; i < count; i++) {
-        flakes.push({
-          layer,
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          phase: Math.random() * Math.PI * 2,
-          speed: layer.speed * (0.8 + Math.random() * 0.4)
-        })
-      }
-    }
+    snowfall = layers.map(layer => {
+      const calmCount = Math.ceil(canvas.width * canvas.height / layer.areaPerFlake)
+      // Reuse the same flakes as the storm builds and clears.
+      const flakes = Array.from({ length: calmCount * 5 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        phase: Math.random() * Math.PI * 2,
+        speed: layer.speed * (0.8 + Math.random() * 0.4)
+      }))
+      return { layer, calmCount, flakes }
+    })
   }
 
   function drawSnow (timestamp) {
     const time = timestamp / 1000
+    const weather = snowWeather(time)
+    const direction = weather.speed < 0 ? 'left' : 'right'
     context.clearRect(0, 0, canvas.width, canvas.height)
-    for (const flake of flakes) {
-      const { frames, sway } = flake.layer
-      const tile = frames[Math.floor(time * 2 + flake.phase) % frames.length]
-      const x = flake.x + Math.sin(time * 0.7 + flake.phase) * sway
-      const y = (flake.y + time * flake.speed) % (canvas.height + tile.height) - tile.height
-      context.drawImage(tile, Math.round(x), Math.round(y))
+    for (const { layer, calmCount, flakes } of snowfall) {
+      const count = calmCount + (flakes.length - calmCount) * weather.density
+      const { frames, sway, shortStreak, longStreak } = layer
+      const sidewaysSpeed = Math.abs(weather.speed) * sway
+      // Wrap around a fixed margin so changing sprite shapes never moves a flake.
+      const margin = longStreak.right.width
+      const spanX = canvas.width + margin
+      const spanY = canvas.height + margin
+      for (let i = 0; i < count; i++) {
+        const flake = flakes[i]
+        let tile = frames[Math.floor(time * 2 + flake.phase) % frames.length]
+        const slope = sidewaysSpeed / flake.speed
+        if (slope >= 0.8) {
+          tile = slope >= 2 ? longStreak[direction] : shortStreak[direction]
+        }
+        const drift = (weather.offset + Math.sin(time * 0.7 + flake.phase)) * sway
+        const position = flake.x + drift
+        const x = position - Math.floor((position + margin / 2) / spanX) * spanX
+        const y = (flake.y + time * flake.speed) % spanY - margin / 2
+        context.globalAlpha = Math.min(1, count - i)
+        context.drawImage(tile, Math.round(x - tile.width / 2), Math.round(y - tile.height / 2))
+      }
     }
     frame = requestAnimationFrame(drawSnow)
   }
@@ -79,6 +157,7 @@
     const active = canAnimate && now.getMonth() === 11
     if (active && canvas.hidden) {
       sizeSnow()
+      gust = nextGust(performance.now() / 1000, 0)
       canvas.hidden = false
       window.addEventListener('resize', sizeSnow)
       frame = requestAnimationFrame(drawSnow)
@@ -86,7 +165,7 @@
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', sizeSnow)
       canvas.hidden = true
-      flakes = []
+      snowfall = []
     }
 
     if (canAnimate) {
