@@ -26,6 +26,15 @@ body {
   overflow: hidden;
 }
 
+#december-snow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9; /* Just below the CRT scanlines */
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
 /******************/
 /* NAVIGATION BAR */
 /******************/
@@ -785,7 +794,7 @@ nav ul li a:hover {
     transform-origin: 0 0;
     background-size: cover;
     background-position: center;
-    mask-image: url("/img/head_mask.png");
+    mask-image: url("../img/head_mask.png");
     mask-size: contain;
     mask-repeat: no-repeat;
     user-select: none;
