@@ -26,19 +26,6 @@ Robputer isn’t just a step forward—it’s a leap back to the fundamentals, r
 
 ---
 
-### Terminal cheat codes
-
-Type these secret codes on its own line in Robputer’s terminal and press **Enter**. Uppercase and lowercase both work. 
-
-| Code | Malfunction |
-| --- | --- |
-| `IDDQD` | A counterfeit Robputer calls for his private diary |
-| `IDKFA` | Six rogue AIs raid the donair recipe vault |
-| `IDSPSISPOPD` | Eleven auditors demand his classified files |
-| `IDCLIP` | Robputer calls himself and gets a busy signal |
-
----
-
 ### 📈 A Learning Model That Knows No Limits  
 
 Imagine an AI that never stops growing. Robputer features a learning model that can be extended forever—without ever needing to pause for expensive downtimes or a complete rebuild.  
@@ -79,6 +66,18 @@ Hopefully, you’ve figured out by now that this is supposed to be a humorous pa
 
 # 👩‍💻 Contributing and Developer Documentation  
 
+### Terminal cheat codes
+
+Type these secret codes on its own line in Robputer’s terminal and press **Enter**. Uppercase and lowercase both work. 
+
+| Code | Malfunction |
+| --- | --- |
+| `IDDQD` | A counterfeit Robputer calls for his private diary |
+| `IDKFA` | Six rogue AIs raid the donair recipe vault |
+| `IDSPSISPOPD` | Eleven auditors demand his classified files |
+| `IDCLIP` | Robputer calls himself and gets a busy signal |
+
+---
 
 ### 🤦 A Note from the Creator  
 
