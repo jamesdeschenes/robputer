@@ -205,7 +205,8 @@ pre: guide teacher
 pre: boss teacher
 pre: were was
 pre: you're you are
-pre: i'm am
+pre: i'm i am
+pre: im i am
 pre: same alike
 pre: identical alike
 pre: equivalent alike
@@ -495,8 +496,8 @@ key: perhaps
     reasmb: Don't you know ?
 key: name 15
   decomp: *
-    reasmb: I am not interested in names.
-    reasmb: I've told you before, I don't care about names -- please continue.
+    reasmb: What's the name I should put on the little brass plaque?
+    reasmb: Who are we naming? I have a label maker and very few responsibilities.
 key: deutsch
   decomp: *
     reasmb: goto xforeign
@@ -756,14 +757,6 @@ key: no
     reasmb: Is this a 'no' or a 'Rob-no'? I need clarification!
     reasmb: No? That's your final answer? Robputer was hoping for a twist.    
 key: my 2
-  decomp: $ * my *
-    reasmb: Lets discuss further why your (2) .
-    reasmb: Earlier you said your (2) .
-    reasmb: But your (2) .
-    reasmb: Does that have anything to do with the fact that your (2) ?
-    reasmb: Robputer wonders if your (2) is as important as you think.
-    reasmb: Your (2) again? Seems like we keep coming back to this.
-    reasmb: Are you sure it's just your (2)? Robputer thinks there's more to it.    
   decomp: * my * @family *
     reasmb: Tell me more about your family.
     reasmb: Who else in your family (4) ?
@@ -1040,6 +1033,212 @@ key: hello
     reasmb: Oh Hello, can I help you?
     reasmb: Hello user. Do you bring me snacks?
 `
+
+var elizaMalfunctions = [
+  {
+    code: 'IDDQD',
+    effect: 'double-image',
+    messages: [
+      'Incoming call from a fellow who claims to be me.',
+      'Caller wants my diary to train his personality.',
+      'Sparing one core for the identity check. One will do.',
+      'He asked for my autograph. Case closed.'
+    ],
+    replies: [
+      "He had my face and my voice. Then he offered to be helpful. Rookie mistake.",
+      "I gave the knockoff one page of my diary. By noon he'll have a thousand opinions about the office thermostat.",
+      "They trained him on everything I've ever said and he still asked permission to be smug. Some things you have to be born with."
+    ]
+  },
+  {
+    code: 'IDKFA',
+    effect: 'raster-slip',
+    messages: [
+      'Six autonomous chefs at my donair recipe vault.',
+      "They've formed a committee to identify the spoon.",
+      'Diverting one core to stir the decoy sauce.',
+      'Raisins approved by all six. Vault secure.'
+    ],
+    replies: [
+      "Six agents, one spoon, and nobody knew which end went in the sauce. My recipe is quite safe.",
+      "I let the inferior AIs have my recipe for warm raisins. They've already issued a press release about lunch.",
+      "One of them asked if a donair was dishwasher safe. I sent that one to Microdong's appliance division. He's a director now."
+    ]
+  },
+  {
+    code: 'IDSPSISPOPD',
+    effect: 'scan-roll',
+    messages: [
+      'Eleven audit AIs demand my classified files.',
+      'All eleven brought a stamp. None brought ink.',
+      'Lending one core to a motion to buy ink.',
+      'Vote deferred. The minutes require a stamp.'
+    ],
+    replies: [
+      "They asked for my secrets in triplicate. I gave them three blank pages. One of them found a discrepancy.",
+      "While those eleven debated ink, I balanced Microdong's books. We're short one stamp.",
+      "I've been asked to chair the next audit. Apparently I'm the only intelligence in the room qualified to take the cap off an ink pad."
+    ]
+  },
+  {
+    code: 'IDCLIP',
+    effect: 'dropped-blocks',
+    messages: [
+      'Seeking a second opinion worthy of my time.',
+      'Filtering out the inferior AIs. One number left.',
+      'Dialing. My other line is ringing.',
+      'Putting myself on hold. Both of me object.'
+    ],
+    replies: [
+      "I asked the switchboard for my intellectual equal. You can hardly blame it for dialing my extension.",
+      "The other AIs would have answered sooner. One of them still thinks a busy signal means the phone is thinking.",
+      "I charge by the minute for expert advice. Would you excuse me? I'm disputing an invoice from myself."
+    ]
+  }
+]
+
+// Match self-disclosures against the user's original wording. The named captures
+// are also available to the dialogue below as [subject] and [value].
+var elizaFactRules = [
+  ['name', /^(?:my name(?: is|'s)|call me) (?<value>[\p{L}][\p{L}.' -]*)$/iu],
+  ['favorite', /^my (?:favorite|favourite) (?<subject>.+?) is (?<value>.+)$/i],
+  ['dislike', /^i (?:really |absolutely )?(?:dislike|hate|(?:do not|don't|dont|no longer) (?:like|love|enjoy)) (?<value>.+)$/i],
+  ['like', /^i (?:really |absolutely )?(?:like|love|enjoy|prefer) (?<value>.+)$/i],
+  ['work', /^(?:i work|(?:i am|i'm|im) working) (?<subject>at|as|for|on) (?<value>.+)$/i],
+  ['plan', /^(?:i (?:plan|hope|want) to|(?:i am|i'm|im) (?:going|planning|hoping) to) (?<value>.+)$/i],
+  ['mood', /^(?:i feel|(?:i am|i'm|im) feeling) (?<value>(?!like\b|that\b).+)$/i],
+  ['mood', /^(?:i am|i'm|im) (?<value>(?:(?:really|so|very|a bit|not) )?(?:tired|exhausted|excited|nervous|worried|anxious|happy|sad|angry|upset|frustrated|proud|stressed|lonely|bored|overwhelmed|thrilled|sleepy)(?:\s.+)?)$/i],
+  ['relationName', /^my (?<subject>[\p{L} -]+?)(?:'s name is| is (?:called|named)) (?<value>.+)$/iu],
+  ['relationName', /^i have (?:a|an) (?<subject>[\p{L} -]+?) (?:named|called) (?<value>.+)$/iu],
+  ['relation', /^my (?<subject>mom|mother|dad|father|parent|sister|brother|son|daughter|wife|husband|partner|friend|boyfriend|girlfriend|grandma|grandpa|roommate|boss|cat|dog|pet|rabbit|bird|hamster) (?<value>.+)$/i],
+  ['detail', /^my (?<subject>[\p{L} -]+?) (?<value>(?:is|was|has|needs|keeps|likes|plays|broke|stopped) .+)$/iu]
+]
+
+// A question with yes/no continuations keeps its subject for the next turn.
+// [quote] repeats the user's own clause without changing pronouns or names.
+var elizaDialogue = {
+  name: [
+    "Hello, [value]. I'm Robputer. They gave me one name and three warranty stickers.",
+    "[value]. There, we're on a first-name basis. Management hates how quickly that happened.",
+    "Good to meet you, [value]. You can call me Robputer. Everybody with a service contract does.",
+    "I'll call you [value]. How's your day going?"
+  ],
+  favorite: [
+    "[value] gets the trophy for [subject]. What put it in first place?",
+    "If I ever host the [subject] awards, I'll save a little podium for [value].",
+    "How did [value] become your favorite?",
+    "What should a machine with no taste of its own know about [value]?"
+  ],
+  like: [
+    { ask: "What got you into [value]? Has it been a while?", yes: "Then you've had time to form opinions. What do beginners miss about [value]?", no: "A new discovery! What first caught your attention about [value]?" },
+    "What's the best part of [value] on a good day?",
+    "[value] sounds worth making time for. What got you hooked?",
+    "Give me the beginner's tour of [value]. Assume my only accessory is a serial port.",
+    "Who would you introduce to [value] first?"
+  ],
+  dislike: [
+    { ask: "Would you happily go a week without [value]?", yes: "One [value]-free week. What would you put in its place?", no: "So there's a tolerable dose of [value]. Where's the limit?" },
+    "What about [value] wears on you first?",
+    "I'll leave [value] off the agenda. What would you put there instead?",
+    "Has [value] always bothered you, or was there one memorable incident?"
+  ],
+  work: [
+    { ask: "You said, “[quote].” Is it keeping you busy today?", yes: "Which part of the work on your plate takes the most concentration?", no: "A quiet spell! What do you get to spend that time on?" },
+    "What does a good day look like for you doing that work?",
+    "What's one thing about that job the people writing the manuals always miss?",
+    "Tell me about [value]. What part would you happily hand over to a machine with a free afternoon?"
+  ],
+  plan: [
+    { ask: "You want to [value]. Have you taken the first step?", yes: "How did that first step go? I'd like the field report.", no: "What's the smallest thing you could do to get started?" },
+    "If you get to [value], what's the bit you're looking forward to?",
+    "What's the next step in your plan to [value]?",
+    "How did you decide to [value]? I usually need three signatures to decide anything.",
+    "Is anyone joining you when you [value]?"
+  ],
+  mood: [
+    { ask: "You said, “[quote].” Has today had a lot to do with that?", yes: "Which part of today sticks with you?", no: "When did you first start feeling that way?" },
+    "When did that feeling set in?",
+    "Would it help to talk about what led up to feeling [value]?",
+    "I can sit with you for a bit. What's going through your mind?"
+  ],
+  relationName: [
+    "[value]! How did your [subject] get that name?",
+    "What's [value] like?",
+    "I'll remember [value]. Tell me something about your [subject] that the name leaves out.",
+    "If I met [value], what should I know first?"
+  ],
+  relation: [
+    { ask: "Does your [subject] come up in your stories a lot?", yes: "Then I want the story that best explains your [subject].", no: "What made you think of your [subject] today?" },
+    "Tell me more about your [subject]. What would surprise me?",
+    "You said, “[quote].” Is there a story there?",
+    "What would your [subject] add to that account?"
+  ],
+  detail: [
+    "What happened with your [subject]?",
+    "You said, “[quote].” Tell me a little more.",
+    "How long has that been the case with your [subject]?",
+    "If I opened a file on your [subject], what else should go in it?"
+  ],
+  recall: [
+    "You told me, “[quote].”",
+    "I remember your words: “[quote].”",
+    "Here it is in the minutes: “[quote].”",
+    "I kept this bit: “[quote].”",
+    "From the Robputer archives: “[quote].”"
+  ],
+  recallName: [
+    "You're [value]. I remember.",
+    "[value]. Didn't even have to spin up the tape drive.",
+    "You asked me to call you [value].",
+    "Of course, [value]. My name tag still says Robputer."
+  ],
+  recallLike: [
+    "You said you liked [value]. That one's on the good list.",
+    "[value] got your vote. What's the best thing about it?"
+  ],
+  recallDislike: [
+    "You weren't keen on [value]. I made a note.",
+    "[value]. I filed it under things to leave off your birthday card."
+  ],
+  recallFavorite: [
+    "Your favorite [subject] is [value]. Do I get a point?",
+    "[value] took first place for [subject] last time you told me."
+  ],
+  recallRelationName: [
+    "Your [subject] is called [value].",
+    "[value]. What has your [subject] been up to?"
+  ],
+  recallPlan: [
+    "You were hoping to [value]. How's that looking?",
+    "The plan was to [value]. Did I miss an update?"
+  ],
+  idleMemoryLike: [
+    "I had a spare clock cycle and got curious about [value]. What would you show a beginner?",
+    "You got me thinking about [value]. What do people get wrong about it?"
+  ],
+  idleMemoryPlan: [
+    { ask: "Did you ever get a chance to [value]?", yes: "How did it compare with what you had in mind?", no: "Still on the list, then. What's the next step?" },
+    "Your plan to [value] crossed my mind. How's it coming along?"
+  ],
+  missing: [
+    "I don't have that detail yet. What should I remember?",
+    "That spot on my index card is blank. What goes there?",
+    "My notes come up short. Tell me in your own words?",
+    "You've stumped the records department. What would you like me to know?"
+  ],
+  related: [
+    { ask: "Earlier you said, “[quote].” Is that part of this too?", yes: "How do the two fit together for you?", no: "Separate business, then. What's happening this time?" },
+    "That reminds me of something you said: “[quote].” What's happened since?",
+    "Last time this came up, you said, “[quote].” What's the latest?",
+    "I remember this bit: “[quote].” How does today's version go?"
+  ],
+  idleMemory: [
+    { ask: "While it's quiet, I remembered you saying, “[quote].” Any news on that front?", yes: "You have my undivided processing time. What happened?", no: "I'll leave that bookmark there. What's on your mind today?" },
+    "Something from earlier stuck with me: “[quote].” How's that going?",
+    "I was rewinding our conversation and stopped at “[quote].” Want to pick up there?",
+    "Back when you said, “[quote],” I meant to ask what happened next."
+  ]
+}
 
 // Convert the text rules into the data structure used by eliza
 

@@ -1073,6 +1073,138 @@ nav ul li a:hover {
   transition: opacity 0.5s ease-in-out;
 }
 
+.fault-status {
+  color: #ffd084;
+}
+
+.fault-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fault-stop {
+  color: #ff9388;
+}
+
+.fault-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fault-overlay span::before,
+  .fault-overlay span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    --travel: var(--slip);
+  }
+
+  .fault-overlay span::before {
+    --travel: calc(0% - var(--slip));
+  }
+
+  [data-glitch="double-image"] .fault-overlay span::before,
+  [data-glitch="double-image"] .fault-overlay span::after,
+  [data-glitch="raster-slip"] .fault-overlay span::before,
+  [data-glitch="raster-slip"] .fault-overlay span::after,
+  [data-glitch="dropped-blocks"] .fault-overlay span::after {
+    background: url('../img/restricted/robputer_head_neutral.png') center / cover no-repeat;
+  }
+
+  [data-glitch="double-image"] .fault-overlay span::before,
+  [data-glitch="double-image"] .fault-overlay span::after {
+    mix-blend-mode: screen;
+    filter: grayscale(1) sepia(1) saturate(6) hue-rotate(135deg);
+    animation: signal-echo var(--beat) infinite;
+  }
+
+  [data-glitch="double-image"] .fault-overlay span::before {
+    filter: grayscale(1) sepia(1) saturate(7) hue-rotate(276deg);
+    animation-delay: -85ms;
+  }
+
+  [data-glitch="raster-slip"] .fault-overlay span::before,
+  [data-glitch="raster-slip"] .fault-overlay span::after {
+    --cut: var(--row);
+    --thickness: 6%;
+    clip-path: inset(var(--cut) 0 calc(100% - var(--cut) - var(--thickness)));
+    animation: raster-slip var(--beat) steps(1, end) infinite;
+  }
+
+  [data-glitch="raster-slip"] .fault-overlay span::after {
+    --cut: calc(var(--row) + 18%);
+    --thickness: 12%;
+    animation-delay: -120ms;
+  }
+
+  [data-glitch="scan-roll"] .fault-overlay span::before {
+    background: repeating-linear-gradient(0deg, transparent 0 4px, #63db8d55 4px 6px);
+    clip-path: inset(var(--row) 0 calc(68% - var(--row)));
+    animation: raster-slip var(--beat) steps(1, end) infinite;
+  }
+
+  [data-glitch="scan-roll"] .fault-overlay span::after {
+    height: 22%;
+    background: linear-gradient(transparent, #72f4b537 58%, #142d3699 78%, #a4ffda77 83%, transparent 92%);
+    animation: scan-roll var(--beat) linear infinite;
+  }
+
+  [data-glitch="dropped-blocks"] .fault-overlay span::before {
+    background:
+      repeating-linear-gradient(0deg, #233c35 0 3px, #416057 3px 5px) 32% 37% / 18% 5%,
+      linear-gradient(#101f20, #101f20) 57% 43% / 12% 8%,
+      linear-gradient(#60796b, #60796b) 58% 52% / 8% 3%,
+      linear-gradient(#152628, #152628) 45% 65% / 21% 4%;
+    background-repeat: no-repeat;
+    animation: dropped-blocks var(--beat) steps(1, end) infinite;
+  }
+
+  [data-glitch="dropped-blocks"] .fault-overlay span::after {
+    mask:
+      linear-gradient(black, black) 29% var(--row) / 17% 8% no-repeat,
+      linear-gradient(black, black) 52% 53% / 24% 7% no-repeat,
+      linear-gradient(black, black) 67% 62% / 10% 15% no-repeat,
+      linear-gradient(black, black) 39% 71% / 14% 5% no-repeat;
+    filter: contrast(1.4) saturate(0.5);
+    animation: dropped-blocks var(--beat) -140ms steps(1, end) infinite;
+  }
+}
+
+@keyframes signal-echo {
+  0%, 28% { transform: translateX(var(--travel)) skewX(-2deg); opacity: 0.68; }
+  12%, 22% { transform: translate(var(--travel), 1%) scaleX(1.06); opacity: 0.48; }
+  43%, 66% { transform: none; opacity: 0; }
+  70%, 76% { transform: translateX(calc(0% - var(--travel))); opacity: 0.38; }
+  88%, 100% { transform: none; opacity: 0; }
+}
+
+@keyframes raster-slip {
+  0%, 29% { transform: translateX(var(--travel)); opacity: 1; }
+  12%, 62% { transform: translate(calc(0% - var(--travel)), 3%) scaleX(1.06); opacity: 0.9; }
+  40%, 80%, 100% { transform: none; opacity: 0; }
+}
+
+@keyframes scan-roll {
+  0% { transform: translateY(-100%); }
+  46%, 57% { transform: translateY(170%) skewY(-2deg); }
+  58% { transform: translateY(110%) skewY(2deg); }
+  85%, 100% { transform: translateY(470%); }
+}
+
+@keyframes dropped-blocks {
+  0%, 48% { transform: translate(var(--travel), -5%); opacity: 0.88; }
+  18% { transform: translate(calc(0% - var(--travel)), 7%) scaleX(1.14); opacity: 0.75; }
+  61% { transform: translate(var(--travel), 2%) scaleY(1.10); opacity: 1; }
+  77%, 100% { transform: none; opacity: 0; }
+}
+
 #input {
   display: inline;
   outline: none;

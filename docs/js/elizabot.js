@@ -59,12 +59,11 @@ function ElizaBot(noRandomFlag) {
 ElizaBot.prototype.reset = function() {
 	this.quit=false;
 	this.mem=[];
-	this.lastchoice=[];
-	for (var k=0; k<elizaKeywords.length; k++) {
-		this.lastchoice[k]=[];
-		var rules=elizaKeywords[k][2];
-		for (var i=0; i<rules.length; i++) this.lastchoice[k][i]=-1;
-	}
+	this.choices = new Map();
+	this.turn = 0;
+	this.lastCallback = -Infinity;
+	this.followUp = null;
+	this.usedFallback = false;
 }
 
 ElizaBot.prototype._dataParsed = false;
@@ -98,7 +97,7 @@ ElizaBot.prototype._init = function() {
 			// check mem flag and store it as decomp's element 2
 			if (r[0].charAt(0)=='$') {
 				var ofs=1;
-				while (r[0].charAt[ofs]==' ') ofs++;
+				while (r[0].charAt(ofs)==' ') ofs++;
 				r[0]=r[0].substring(ofs);
 				r[2]=true;
 			}
@@ -199,12 +198,233 @@ ElizaBot.prototype._sortKeywords = function(a,b) {
 	else return 0;
 }
 
+// Deal each pool once per cycle. Keep the last item away from the start
+// of the next cycle, including when a pool only contains two replies.
+ElizaBot.prototype._choose = function(pool) {
+	if (!pool || !pool.length) return '';
+	let deck = this.choices.get(pool);
+	if (!deck || !deck.remaining.length) {
+		const remaining = [...new Set(pool)];
+		if (!this.noRandom) {
+			for (let i = remaining.length - 1; i > 0; i--) {
+				const j = Math.floor(Math.random() * (i + 1));
+				[remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+			}
+			if (deck && remaining.length > 1 && remaining[0] === deck.last) {
+				[remaining[0], remaining[1]] = [remaining[1], remaining[0]];
+			}
+		}
+		deck = {remaining};
+		this.choices.set(pool, deck);
+	}
+	deck.last = deck.remaining.shift();
+	return deck.last;
+}
+
+function elizaTopicWords(text) {
+	const words = text.toLowerCase().replace(/'s\b/g, '').match(/[\p{L}\p{N}]+/gu) || [];
+	return words.filter(word => !/^(?:a|an|the|am|is|are|was|were|be|been|being|it|its|and|or|at|as|in|on|to|of|for|from|with|about|that|this|there|my|your|i|me|we|you|do|does|did|have|has|had|can|just|really|again|today|what|who|how|when|why|any|more|now|s|m)$/.test(word));
+}
+
+// Process each sentence as a unit so a conditional or question cannot become
+// a fact just because it contains a comma followed by "I" or "my".
+function elizaClauses(text) {
+	const clauses = [];
+	for (const match of text.matchAll(/([^.!?;\n]+)([.!?;]*)/g)) {
+		const sentence = match[1].trim().replace(/\b(actually|correction)[:,]\s*/gi, '$1 ');
+		const parts = sentence.split(/\s*,\s*|\s+(?:and|but)\s+(?=(?:actually|i|my|call me|what|where|how|do you|can you)\b)/i);
+		const question = /^(?:would|could|should|do|does|did|is|are|can|what|who|why|where|when|how)\b/i;
+		let uncertain = match[2].includes('?') && !parts.some(part => question.test(part));
+		for (const part of parts) {
+			if (!part) continue;
+			if (question.test(part) || /^(?:if|unless|suppose|imagine)\b/i.test(part)) uncertain = true;
+			clauses.push({text: part.trim(), uncertain});
+		}
+	}
+	return clauses;
+}
+
+ElizaBot.prototype._capture = function(clause) {
+	const quote = clause.replace(/^(?:(?:actually|well|hey|hi|hello|correction)[:,]?\s+)+/i, '');
+	if (/\b(?:if|unless|would|might)\b/i.test(quote)) return null;
+	for (const [kind, pattern] of this.global.elizaFactRules || []) {
+		const match = pattern.exec(quote);
+		if (!match) continue;
+		const {subject = ''} = match.groups;
+		let value = match.groups.value;
+		if (kind === 'dislike') value = value.replace(/\s+(?:anymore|any more)$/i, '');
+		if (['name', 'favorite', 'relationName'].includes(kind) && /^(?:not|never)\b/i.test(value)) return null;
+		if (kind === 'relation' && /^(?:would|might|could|should)\b/i.test(value)) return null;
+		let key = kind + ':' + (subject || value).toLowerCase();
+		if (kind === 'name' || kind === 'mood') key = kind;
+		if (kind === 'like' || kind === 'dislike') key = 'preference:' + value.toLowerCase();
+		if (kind === 'relation' || kind === 'detail') key += ':' + value.toLowerCase();
+		const fact = {kind, key, quote, subject, value, turn: this.turn, lastUsed: -Infinity};
+		if (/^(?:actually|correction)\b/i.test(clause)) {
+			const previous = this.mem.findLast(old => old.kind === kind && old.subject.toLowerCase() === subject.toLowerCase());
+			if (previous) this.mem.splice(this.mem.indexOf(previous), 1);
+		}
+		this.mem = this.mem.filter(old => old.key !== key);
+		this._memSave(fact);
+		return fact;
+	}
+	return null;
+}
+
+ElizaBot.prototype._say = function(group, fact) {
+	const dialogue = this.global.elizaDialogue;
+	const kind = fact ? fact.kind[0].toUpperCase() + fact.kind.slice(1) : '';
+	const line = this._choose(dialogue[group + kind] || dialogue[group]);
+	if (line.ask) this.followUp = {line, fact};
+	return this._fill(line.ask || line, fact);
+}
+
+ElizaBot.prototype._fill = function(line, fact) {
+	const pronouns = {my: 'your', mine: 'yours', myself: 'yourself', me: 'you', our: 'your'};
+	return line.replace(/\[(value|subject|quote)\]/g, (_, field) => {
+		if (field !== 'value' || ['name', 'relationName'].includes(fact.kind)) return fact[field];
+		return fact.value.replace(/\b(my|mine|myself|me|our)\b/gi, word => pronouns[word.toLowerCase()]);
+	});
+}
+
+// Break ties in favor of the most recently mentioned fact.
+ElizaBot.prototype._findTopic = function(topic, facts, requireAll) {
+	const words = new Set(elizaTopicWords(topic));
+	let best = null;
+	let bestScore = 0;
+	for (const fact of facts) {
+		const known = new Set(elizaTopicWords(requireAll ? fact.quote : fact.subject + ' ' + fact.value));
+		let score = 0;
+		for (const word of words) if (known.has(word)) score++;
+		if (score && score >= bestScore && (!requireAll || score === words.size)) {
+			best = fact;
+			bestScore = score;
+		}
+	}
+	return best;
+}
+
+ElizaBot.prototype._recall = function(clause) {
+	const text = clause.toLowerCase().replace(/\bfavourite\b/g, 'favorite');
+	const request = /^(?:(?:do|can) you (?:remember|recall)|(?:what|who) (?:did i (?:say|tell you|mention)|do you (?:remember|know))|remind me|tell me again)\b(?:\s+(?:about|of))?\s*(.*)$/.exec(text);
+	let topic = request ? request[1].replace(/\s+(?:was|is)$/, '') : text;
+	let facts = this.mem.filter(fact => typeof fact === 'object');
+	let kind;
+	if (/^(?:(?:what(?:'s| is| was)\s+)?my name|who am i|what am i called)$/.test(topic)) kind = 'name';
+	else if (/^what (?:(?:do|did) )?i (?:like|love|enjoy)$/.test(topic)) kind = 'like';
+	else if (/^what (?:(?:do|did) )?i (?:dislike|hate)$/.test(topic)) kind = 'dislike';
+	else if (/^(?:where (?:do )?i work|(?:what(?:'s| is) )?my (?:job|work)|what (?:am i working on|do i do for (?:work|a living)))$/.test(topic)) {
+		kind = 'work';
+		if (topic.startsWith('where ')) facts = facts.filter(fact => /^(at|for)$/i.test(fact.subject));
+		if (topic.endsWith('working on')) facts = facts.filter(fact => /^on$/i.test(fact.subject));
+	}
+	else if (/^(?:(?:what (?:are|were) )?my plans|what (?:am|was) i (?:going|planning) to do)$/.test(topic)) kind = 'plan';
+	else if (/^(?:my mood|how (?:was i feeling|did i feel|am i feeling|i (?:feel|felt)))$/.test(topic)) kind = 'mood';
+	const favorite = /^(?:what(?:'s| is| was) )?my favorite (.+)$/.exec(topic);
+	const named = /^(?:(?:what(?:'s| is| was)) )?my (.+?)'s name$|^what is my (.+?) (?:named|called)$/.exec(topic);
+	// A declaration such as "my favorite color is blue" also starts with a
+	// topic name. Only treat it as recall when the user actually asks.
+	if (!request && !/^(?:what|who|where|how)\b/.test(text)) return '';
+	let fact;
+	if (favorite || named) {
+		const subject = favorite ? favorite[1] : named[1] || named[2];
+		fact = facts.findLast(item => item.kind === (favorite ? 'favorite' : 'relationName') && item.subject.toLowerCase() === subject);
+	} else if (kind) {
+		fact = facts.findLast(item => item.kind === kind);
+	} else if (request) {
+		topic = topic.replace(/^(?:anything|something|everything)(?: about)?\s*/, '');
+		fact = /^(?:|me|us|before|earlier|what i (?:said|told you))$/.test(topic)
+			? facts.at(-1) : this._findTopic(topic, facts, true);
+	} else {
+		return '';
+	}
+	if (fact) fact.lastUsed = this.turn;
+	return this._say(fact ? 'recall' : 'missing', fact);
+}
+
 ElizaBot.prototype.transform = function(text) {
+	this.usedFallback = false;
+	this.quit = false;
+	this.turn++;
+	// Keep literal user text out of the terminal's authored control tokens.
+	text = text.trim().replace(/[’‘]/g, "'").replace(/[^\S\n]+/g, ' ')
+		.replace(/\{(angry|quiet)\}/gi, '｛$1｝');
+	const pending = this.followUp;
+	this.followUp = null;
+	const clauses = elizaClauses(text);
+	if (clauses.some(part => elizaQuits.includes(part.text.toLowerCase()))) {
+		this.quit = true;
+		return this.getFinal();
+	}
+	let latest;
+	for (const part of clauses) {
+		if (!part.uncertain) latest = this._capture(part.text) || latest;
+	}
+	if (this.global.elizaDialogue) {
+		const quiet = clauses.find(part => /^(?:(?:can|could|would) you )?(?:please )?(?:sh+h+|quiet|be quiet|stop talking|shut up)(?: please)?$/i.test(part.text));
+		if (quiet) {
+			const quietRule = this._getRuleIndexByKey('QuietResponse');
+			if (quietRule >= 0) {
+				this.sentence = quiet.text.toLowerCase();
+				return this._execRule(quietRule);
+			}
+		}
+		for (const part of clauses) {
+			const recalled = this._recall(part.text);
+			if (recalled) return recalled;
+		}
+		const answer = text.toLowerCase().replace(/[.!]+$/, '');
+		if (pending && /^(?:yes|yeah|yep|sure|no|nope|nah)$/.test(answer)) {
+			return this._fill(/^(?:no|nope|nah)$/.test(answer) ? pending.line.no : pending.line.yes, pending.fact);
+		}
+		if (this.turn - this.lastCallback >= 3) {
+			const eligible = this.mem.filter(fact => fact.turn < this.turn && this.turn - fact.lastUsed >= 3);
+			const related = this._findTopic(text, eligible, false);
+			if (related) {
+				// A studio or product question can mention the same word as an
+				// old personal detail. Give the specific authored answer priority.
+				const specific = latest ? '' : this._ruleReply(text, 20);
+				return specific || this._callback('related', related);
+			}
+		}
+		if (latest) return this._say(latest.kind, latest);
+	}
+	return this._ruleReply(text);
+}
+
+ElizaBot.prototype._callback = function(group, fact) {
+	this.lastCallback = fact.lastUsed = this.turn;
+	return this._say(group, fact);
+}
+
+ElizaBot.prototype.getMalfunction = function(command) {
+	const stories = this.global.elizaMalfunctions || [];
+	const code = command?.trim().toUpperCase();
+	const incident = code === undefined
+		? this._choose(stories)
+		: stories.find(story => story.code === code);
+	if (!incident) return null;
+	return {effect: incident.effect, messages: incident.messages, reply: this._choose(incident.replies)};
+}
+
+ElizaBot.prototype.getIdle = function() {
+	this.followUp = null;
+	if (this.global.elizaDialogue && this.turn - this.lastCallback >= 3) {
+		const candidates = this.mem.filter(fact => fact.kind && fact.kind !== 'name' && this.turn - fact.lastUsed >= 3);
+		candidates.sort((a, b) => a.lastUsed - b.lastUsed || b.turn - a.turn);
+		if (candidates.length && (this.noRandom || Math.random() < 0.5)) {
+			return this._callback('idleMemory', candidates[0]);
+		}
+	}
+	return this._choose(this.global.elizaIdle);
+}
+
+ElizaBot.prototype._ruleReply = function(text, minimumRank) {
 	var rpl='';
 	this.quit=false;
 	// unify text string
 	text=text.toLowerCase();
-	text=text.replace(/@#\$%\^&\*\(\)_\+=~`\{\[\}\]\|:;<>\/\\\t/g, ' ');
+	text=text.replace(/[\t{}<>]/g, ' ');
 	text=text.replace(/\s+-+\s+/g, '.');
 	text=text.replace(/\s*[,\.\?!;]+\s*/g, '.');
 	text=text.replace(/\s*\bbut\b\s*/g, '.');
@@ -236,6 +456,7 @@ ElizaBot.prototype.transform = function(text) {
 			this.sentence=part;
 			// loop trough keywords
 			for (var k=0; k<elizaKeywords.length; k++) {
+				if (elizaKeywords[k][1] < minimumRank) break;
 				if (part.search(new RegExp('\\b'+elizaKeywords[k][0]+'\\b', 'i'))>=0) {
 					rpl = this._execRule(k);
 				}
@@ -243,10 +464,12 @@ ElizaBot.prototype.transform = function(text) {
 			}
 		}
 	}
+	if (minimumRank !== undefined) return '';
 	// nothing matched try mem
 	rpl=this._memGet();
 	// if nothing in mem, so try xnone
 	if (rpl=='') {
+		this.usedFallback = true;
 		this.sentence=' ';
 		var k=this._getRuleIndexByKey('xnone');
 		if (k>=0) rpl=this._execRule(k);
@@ -264,25 +487,14 @@ ElizaBot.prototype._execRule = function(k) {
 		if (m!=null) {
 			var reasmbs=decomps[i][1];
 			var memflag=decomps[i][2];
-			var ri= (this.noRandom)? 0 : Math.floor(Math.random()*reasmbs.length);
-			if (((this.noRandom) && (this.lastchoice[k][i]>ri)) || (this.lastchoice[k][i]==ri)) {
-				ri= ++this.lastchoice[k][i];
-				if (ri>=reasmbs.length) {
-					ri=0;
-					this.lastchoice[k][i]=-1;
-				}
-			}
-			else {
-				this.lastchoice[k][i]=ri;
-			}
-			var rpl=reasmbs[ri];
+			var rpl=this._choose(reasmbs);
 			if (this.debug) alert('match:\nkey: '+elizaKeywords[k][0]+
 				'\nrank: '+elizaKeywords[k][1]+
 				'\ndecomp: '+decomps[i][0]+
 				'\nreasmb: '+rpl+
 				'\nmemflag: '+memflag);
 			if (rpl.search('^goto ', 'i')==0) {
-				ki=this._getRuleIndexByKey(rpl.substring(5));
+				var ki=this._getRuleIndexByKey(rpl.substring(5));
 				if (ki>=0) return this._execRule(ki);
 			}
 			// substitute positional params (v.1.1: work around lambda function)
@@ -291,7 +503,7 @@ ElizaBot.prototype._execRule = function(k) {
 				var lp='';
 				var rp=rpl;
 				while (m1) {
-					var param = m[parseInt(m1[1])];
+					var param = m[parseInt(m1[1])] || '';
 					// postprocess param
 					var m2=this.postExp.exec(param);
 					if (m2) {
@@ -350,27 +562,22 @@ ElizaBot.prototype._memSave = function(t) {
 }
 
 ElizaBot.prototype._memGet = function() {
-	if (this.mem.length) {
-		if (this.noRandom) return this.mem.shift();
-		else {
-			var n=Math.floor(Math.random()*this.mem.length);
-			var rpl=this.mem[n];
-			for (var i=n+1; i<this.mem.length; i++) this.mem[i-1]=this.mem[i];
-			this.mem.length--;
-			return rpl;
-		}
-	}
-	else return '';
+	// Classic $ decompositions store one-shot replies alongside reusable facts.
+	const replies = this.mem.filter(item => typeof item === 'string');
+	if (!replies.length) return '';
+	const reply = replies[this.noRandom ? 0 : Math.floor(Math.random() * replies.length)];
+	this.mem.splice(this.mem.indexOf(reply), 1);
+	return reply;
 }
 
 ElizaBot.prototype.getFinal = function() {
 	if (!ElizaBot.prototype.global.elizaFinals) return '';
-	return elizaFinals[Math.floor(Math.random()*elizaFinals.length)];
+	return this._choose(elizaFinals);
 }
 
 ElizaBot.prototype.getInitial = function() {
 	if (!ElizaBot.prototype.global.elizaInitials) return '';
-	return elizaInitials[Math.floor(Math.random()*elizaInitials.length)];
+	return this._choose(elizaInitials);
 }
 
 

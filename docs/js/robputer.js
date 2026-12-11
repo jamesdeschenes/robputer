@@ -2,13 +2,13 @@
 /* global speechSynthesis */
 /* global SpeechSynthesisUtterance */
 /* global ElizaBot */
-/* global elizaIdle */
 
 const eliza = new ElizaBot(false)
 const history = document.getElementById('history')
 const input = document.getElementById('input')
 // const cursor = document.getElementById('cursor')
 const mouth = document.getElementById('mouth')
+const portrait = document.querySelector('.robputer-container')
 // Audio
 const robputeAudio = document.getElementById('robpute')
 const typeSound = document.getElementById('beep-sound')
@@ -32,7 +32,7 @@ function selectPreferredVoice () {
     }
   }
   // Fallback to the first voice in the list if no preferred voices are found
-  voice = voices[0]
+    voice = voices[0] || null
 }
 
 // Get the voice we will use
@@ -41,13 +41,8 @@ if ('speechSynthesis' in window) {
   console.info('Your browser supports speech synthesis.')
   selectPreferredVoice()
   console.log('Selected voice:', voice)
-} else {
-  console.warning('Sorry your browser does not support speech synthesis')
-}
-
-// Chrome loads voices asynchronously.
-window.speechSynthesis.onvoiceschanged = function (e) {
-  selectPreferredVoice()
+  // Chrome loads voices asynchronously.
+  window.speechSynthesis.onvoiceschanged = selectPreferredVoice
 }
 
 function focusAndMoveCursorToTheEnd (e) {
@@ -70,87 +65,113 @@ function wait (ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-// Returns a random integer between min (inclusive) and max (inclusive)
-function randomInt (min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min
+function playFaultSound (audio) {
+  audio.currentTime = 0
+  return audio.play().catch(() => {}) // The visual sequence can run with audio blocked.
 }
 
-function playTypeTone () {
-  typeSound.currentTime = 0
-  typeSound.play()
-}
+async function doesNotRobpute (incident) {
+  const status = document.createElement('div')
+  status.className = 'fault-status'
+  const announcement = document.createElement('span')
+  announcement.className = 'fault-announcement'
+  announcement.setAttribute('role', 'status')
+  const readout = document.createElement('span')
+  readout.setAttribute('aria-hidden', 'true')
+  status.append(announcement, readout)
+  history.appendChild(status)
+  const overlay = document.createElement('div')
+  overlay.className = 'fault-overlay'
+  overlay.setAttribute('aria-hidden', 'true')
+  portrait.appendChild(overlay)
+  portrait.dataset.glitch = incident.effect
+  const accent = new Audio(`sound/glitches/${incident.effect}.wav`)
+  const cueVolume = robputeAudio.volume
+  accent.volume = cueVolume * 0.8
+  accent.muted = robputeAudio.muted
+  accent.preservesPitch = false
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const glitchGlyphs = '01#%?+=XZ7'
 
-async function doesNotRobpute () {
-  robputeAudio.currentTime = 0
-  robputeAudio.play()
-
-  const totalTime = 11200
-  const messages = [
-    'Robputer is thinking...',
-    '10% - Analyzing input',
-    '20% - Processing data',
-    '30% - Double-checking facts',
-    '40% - Calling a friend',
-    '50% - Running algorithms',
-    '60% - Checking the weather',
-    '70% - Analyzing the stock market',
-    '80% - Critiquing the latest movies',
-    '90% - Attempting to recall a joke',
-    '100% - Ready to respond'
-  ]
-
-  for (let i = 0; i < messages.length; i++) {
-    typeAnyText(messages[i])
-    await wait(totalTime / messages.length)
+  async function playDiagnostic (message, sound, holdMs) {
+    const nextBeat = performance.now() + holdMs
+    // Start with the audible cue, with a short grace period for a slow first load.
+    await Promise.race([playFaultSound(sound), wait(250)])
+    announcement.textContent = message
+    const start = performance.now()
+    const scrambleMs = 480 / sound.playbackRate
+    let elapsed = 0
+    while (!reducedMotion.matches && elapsed < scrambleMs) {
+      const settled = Math.floor(message.length * elapsed / scrambleMs)
+      const noise = message.slice(settled).replace(/[a-z0-9]/gi,
+        () => glitchGlyphs[Math.floor(Math.random() * glitchGlyphs.length)])
+      readout.textContent = message.slice(0, settled) + noise
+      await wait(60 / sound.playbackRate)
+      elapsed = performance.now() - start
+    }
+    readout.textContent = message
+    await wait(Math.max(0, nextBeat - performance.now()))
   }
-  typeAnyText('Does not Robpute!', null, true)
-  await wait(1500)
-  const responses = [
-    'Better luck next time!',
-    'Try again later!',
-    'Not today!',
-    'Looks like Robputer is on a break!',
-    'Robputer is busy right now!',
-    'Robputer is not in the mood!',
-    'Almost had it!'
-  ]
-  respond(responses[randomInt(0, responses.length - 1)])
+
+  try {
+    robputeAudio.volume = cueVolume * 0.45
+    playFaultSound(robputeAudio)
+    for (const [stage, message] of incident.messages.entries()) {
+      // Start a fresh burst on the same beat as the sound. Later diagnostics
+      // shift farther and recover faster as the malfunction builds.
+      const frame = document.createElement('span')
+      const direction = Math.random() < 0.5 ? -1 : 1
+      frame.style.setProperty('--slip', (3 + stage * 2 + Math.random() * 2) * direction + '%')
+      frame.style.setProperty('--row', (18 + Math.random() * 32) + '%')
+      frame.style.setProperty('--beat', (1650 - stage * 220) + 'ms')
+      overlay.replaceChildren(frame)
+      accent.playbackRate = 0.88 + stage * 0.09
+      await playDiagnostic(message, accent, 11200 / incident.messages.length)
+    }
+    status.classList.add('fault-stop')
+    await playDiagnostic('Does not Robpute!', typeSound, 1500)
+  } finally {
+    accent.pause()
+    robputeAudio.pause()
+    robputeAudio.volume = cueVolume
+    overlay.remove()
+    delete portrait.dataset.glitch
+    status.remove()
+  }
+  respond(incident.reply)
 }
+
+let malfunctionPlayback = Promise.resolve()
 
 async function handleCommand (command) {
-  // 8% chance to fail to Robpute.
-  if (Math.random() > 0.92) {
-    doesNotRobpute()
-    return
-  }
-
-  currentlyResponding = true
   const line = document.createElement('DIV')
   line.classList.add('response') // Add class for styling
 
-  // Sanitize the command to be safe for HTML
-  const sanitizedCommand = command.replace(/[&<>"']/g, function (match) {
-    const escape = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }
-    return escape[match]
-  })
-
-  // Append the command immediately with formatting
-  line.innerHTML = `> ${sanitizedCommand}<br>`
+  line.append('> ' + command, document.createElement('br'))
   history.appendChild(line)
 
   const responseDelay = (Math.random() * 1000) + 500
-  const robputerResponse = eliza.transform(command)
-  setTimeout(() => {
-    respond(robputerResponse, line)
-    // Reset the idle timer
-    resetIdleTimer()
-  }, responseDelay) // Delay before starting the response
+  pendingCommands++
+  try {
+    let incident = eliza.getMalfunction(command)
+    if (!incident) {
+      const reply = eliza.transform(command)
+      if (eliza.usedFallback && !portrait.dataset.glitch && Math.random() > 0.92) {
+        incident = eliza.getMalfunction()
+      }
+      if (!incident) {
+        await wait(responseDelay)
+        respond(reply, line)
+        return
+      }
+    }
+    // Multiline paste can submit several codes before the first effect finishes.
+    const play = () => doesNotRobpute(incident)
+    malfunctionPlayback = malfunctionPlayback.then(play, play)
+    await malfunctionPlayback
+  } finally {
+    pendingCommands--
+  }
 }
 
 const angryFace = document.getElementById('robputer-head-angry')
@@ -184,9 +205,11 @@ function cleanUpHistory () {
   }
 }
 
-let currentlyResponding = false
+let pendingCommands = 0
+let typingReplies = 0
 
 function respond (robputerResponse, line = null) {
+  typingReplies++
   if (line === null) {
     line = document.createElement('DIV')
     line.classList.add('response') // Add class for styling
@@ -194,7 +217,7 @@ function respond (robputerResponse, line = null) {
   }
 
   // Check for special tokens in the response text
-  const specialTokens = robputerResponse.match(/{[^}]+}/g)
+  const specialTokens = robputerResponse.match(/{(?:angry|quiet)}/g)
   if (specialTokens) {
     specialTokens.forEach(token => {
       // Estimate the duration up to the token
@@ -225,16 +248,20 @@ function respond (robputerResponse, line = null) {
       robputerResponse = robputerResponse.replace(token, '')
     })
   }
+  // Restore literal braces in user-supplied text after handling authored cues.
+  robputerResponse = robputerResponse.replace(/｛(angry|quiet)｝/gi, '{$1}')
 
   animateTalkingMouth(robputerResponse)
-  const responseText = robputerResponse.split('\n') // Split by new lines to add breaks later
+  const responseText = robputerResponse.split('\n')
+  let typedLine = document.createTextNode('')
+  line.appendChild(typedLine)
 
   let charIndex = 0
   let lineIndex = 0
 
   // Start speech synthesis at the beginning of the typing
   console.log('Voice:', voice)
-  if (voice !== null) {
+  if (window.speechSynthesis) {
     console.log('Speaking:', robputerResponse)
     const utterance = new SpeechSynthesisUtterance(robputerResponse)
     utterance.voice = voice
@@ -248,12 +275,14 @@ function respond (robputerResponse, line = null) {
     if (lineIndex < responseText.length) {
       if (charIndex < responseText[lineIndex].length) {
         // Append one character at a time from the current line of text
-        line.innerHTML += responseText[lineIndex][charIndex]
+        typedLine.appendData(responseText[lineIndex][charIndex])
         charIndex++
         setTimeout(typeText, 50) // Typing delay
       } else {
         // Once a line is fully typed, add a line break and move to the next line
-        line.innerHTML += '<br>'
+        line.appendChild(document.createElement('br'))
+        typedLine = document.createTextNode('')
+        line.appendChild(typedLine)
         charIndex = 0
         lineIndex++
         setTimeout(typeText, 50) // Delay before typing the next line
@@ -261,7 +290,7 @@ function respond (robputerResponse, line = null) {
     } else {
       // Once typing is done, fade out the bright effect after a short delay
       setTimeout(() => {
-        currentlyResponding = false
+        typingReplies--
         line.classList.remove('bright-effect')
         line.classList.add('dim-effect')
       }, 500) // Slight delay before starting the fade
@@ -278,55 +307,6 @@ function respond (robputerResponse, line = null) {
   resetIdleTimer()
 }
 
-function typeAnyText (inputText, line = null, error = false) {
-  currentlyResponding = true
-
-  if (line === null) {
-    line = document.createElement('DIV')
-    line.classList.add('response') // Add class for styling
-    history.appendChild(line)
-  }
-
-  if (error) {
-    line.style.color = 'red'
-  }
-
-  line.classList.add('bright-effect')
-
-  const inputTextLines = inputText.split('\n')
-
-  let charIndex = 0
-  let lineIndex = 0
-
-  function typeInputText () {
-    if (lineIndex < inputText.length) {
-      if (charIndex < inputTextLines[lineIndex].length) {
-        // Append one character at a time from the current line of text
-        line.innerHTML += inputTextLines[lineIndex][charIndex]
-        playTypeTone()
-        charIndex++
-        setTimeout(typeInputText, Math.random() * 50) // Typing delay
-      } else {
-        // Once a line is fully typed, add a line break and move to the next line
-        line.innerHTML += '<br>'
-        charIndex = 0
-        lineIndex++
-        setTimeout(typeInputText, Math.random() * 50) // Delay before typing the next line
-      }
-    } else {
-      // Once typing is done, fade out the bright effect after a short delay
-      setTimeout(() => {
-        currentlyResponding = false
-        line.classList.remove('bright-effect')
-        line.classList.add('dim-effect')
-      }, 500) // Slight delay before starting the fade
-    }
-  }
-  typeInputText()
-  cleanUpHistory()
-  resetIdleTimer()
-  currentlyResponding = false
-}
 
 ///////////////
 // Idle Chat //
@@ -349,13 +329,12 @@ function resetIdleTimer () {
 }
 
 function handleIdleResponse () {
-  if (quietMode === false) {
-    // Choose a random idle line
-    const randomIdleLine = elizaIdle[Math.floor(Math.random() * elizaIdle.length)]
-
-    // Call the respond function with the idle line
-    respond(randomIdleLine)
+  if (quietMode) return
+  if (pendingCommands || typingReplies || window.speechSynthesis?.speaking) {
+    resetIdleTimer()
+    return
   }
+  respond(eliza.getIdle())
 }
 
 // Every time the selection changes, add or remove the .noCursor
@@ -413,7 +392,7 @@ let historyIndex = -1
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault()
-    if (currentlyResponding === true) {
+    if (pendingCommands || typingReplies) {
       console.log('Currently responding, ignoring input')
       return
     }
