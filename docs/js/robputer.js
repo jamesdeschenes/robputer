@@ -383,7 +383,7 @@ input.addEventListener('input', () => {
 document.addEventListener('keydown', (e) => {
   // If some key is pressed outside the input, focus it and move the cursor
   // to the end:
-  if (e.target !== input) focusAndMoveCursorToTheEnd()
+  if (e.target !== input && input.getClientRects().length) focusAndMoveCursorToTheEnd()
 })
 
 const commandHistory = []
@@ -427,6 +427,7 @@ input.focus()
 
 // Function to ensure the input area is focused
 function focusInput () {
+  if (!input.getClientRects().length) return
   console.log('TOUCH')
   input.focus()
 

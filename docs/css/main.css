@@ -214,6 +214,7 @@ nav ul li a:hover {
 /*****************************/
 
 .os-window {
+  translate: var(--drag-x, 0px) var(--drag-y, 0px);
   position: absolute;
   top: 25vh;
   left: 25vw;
@@ -229,7 +230,9 @@ nav ul li a:hover {
 .os-window-header {
   display: flex;
   justify-content: space-between;
-  cursor: url('/img/cursor_move.png') 22 5, auto;
+  cursor: url('../img/cursor_move.png') 22 5, move;
+  user-select: none;
+  touch-action: none;
   color:rgb(128, 255, 64);
   background-color:rgb(33, 200, 27, 50%);
   border-radius: 1vh;
@@ -253,6 +256,89 @@ nav ul li a:hover {
   border-color: rgb(128, 255, 0, 50%);
   background-color: rgba(34, 109, 0, 50%);
   cursor: url('/img/cursor_hand.png') 9 3, auto;
+}
+
+#settings-panel {
+  /* Keep the centered dialog inside the viewport when dragged or resized. */
+  translate:
+    clamp(calc(50% - 50vw), var(--drag-x, 0px), calc(50vw - 50%))
+    clamp(calc(50% - 50vh), var(--drag-y, 0px), calc(50vh - 50%));
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(24rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  font: inherit;
+  color: #b4f78b;
+  text-align: left;
+}
+
+#settings-panel::backdrop {
+  background: rgb(0 12 0 / 42%);
+}
+
+#settings-panel .os-window-header {
+  align-items: center;
+}
+
+#settings-close {
+  font: inherit;
+  line-height: 1;
+  padding: 0;
+}
+
+.settings-body {
+  padding: 1rem;
+  border: 2px inset #5a953d;
+  background: #08250c;
+  accent-color: #83e54a;
+}
+
+.snow-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+#snow-enabled {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+#wind-speed {
+  display: block;
+  width: 100%;
+  margin: 0.4rem 0;
+}
+
+#wind-stops {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8em;
+}
+
+#wind-stops .selected {
+  color: #dcffc7;
+  text-decoration: underline;
+}
+
+.direction-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.75rem;
+  margin-top: 1rem;
+}
+
+#wind-direction {
+  padding: 0.15rem 0.4rem;
+  font: inherit;
+  color: inherit;
+  background: #103815;
+  border: 2px inset #5a953d;
 }
 
 #youtube-video {
@@ -381,6 +467,7 @@ nav ul li a:hover {
 }
 
 #start-menu-button {
+  font: inherit;
   user-select: none;
   color: rgb(128, 255, 64);
   margin: 1.25vh;
@@ -414,7 +501,7 @@ nav ul li a:hover {
   border-style: outset;
   border-color: rgb(128, 255, 64, 50%);
   box-shadow: 0.5vh 0.5vh 0.25vh rgba(0, 0, 0, 50%);
-  height: 30vh;
+  min-height: 30vh;
   left: 0;
   margin: 0.25vh 1.25vh;
   border-radius: 0.5vh;

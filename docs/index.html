@@ -69,17 +69,38 @@
                 <span>Awaken Robputer</span>
             </div>
             <div id="task-bar">
-                <div id="start-menu-button">Launch<div id="start-menu">
+                <button type="button" id="start-menu-button" aria-expanded="false" aria-controls="start-menu">Launch</button>
+                <div id="start-menu" inert>
                     <button class="start-menu-item" id="robamp-button">RobAmp</button>
                     <button class="start-menu-item" id="youtube-button">YouTube</button>
                     <button class="start-menu-item" id="spotify-button" onclick="window.open('https://open.spotify.com/artist/2atgXs1xo98HcUnDwPZOZb')">Spotify</button>
                     <button class="start-menu-item" id="ig-button" onclick="window.open('https://www.instagram.com/microdongsystems/')">Instagram</button>
                     <button class="start-menu-item" id="bluesky-button" onclick="window.open('https://bsky.app/profile/robputer.bsky.social')">BlueSky</button>
-                </div></div>
+                    <button class="start-menu-item" id="settings-button" aria-haspopup="dialog" aria-controls="settings-panel">Settings</button>
+                </div>
                 <div class="spacer"></div>
                 <div id="rob-os-version">RobOS 1.1</div>
                 <div id="clock">12:00 AM</div>
             </div>
+            <dialog id="settings-panel" class="os-window" aria-labelledby="settings-title">
+                <div class="os-window-header">
+                    <span id="settings-title" class="os-window-title">Control Panel</span>
+                    <button type="button" id="settings-close" class="os-window-close" aria-label="Close settings">×</button>
+                </div>
+                <div class="settings-body">
+                    <label class="snow-toggle"><input id="snow-enabled" type="checkbox" autofocus> Show December snow</label>
+                    <label for="wind-speed">Wind speed</label>
+                    <input id="wind-speed" type="range" min="0" max="3" step="1" value="0" aria-valuetext="Random">
+                    <div id="wind-stops" aria-hidden="true"><span>Random</span><span>Slow</span><span>Medium</span><span>Fast</span></div>
+                    <label class="direction-setting" for="wind-direction">Wind direction
+                        <select id="wind-direction">
+                            <option value="random" selected>Random</option>
+                            <option value="left">Left</option>
+                            <option value="right">Right</option>
+                        </select>
+                    </label>
+                </div>
+            </dialog>
             <div id="robamp"></div>
             <div id="youtube-window" class="os-window" style="z-index: 7;display: none;">
                 <div id="youtube-window-header" class="os-window-header">

@@ -15,7 +15,8 @@ const robputerPressAnyKey = document.getElementById('press-key-text')
 const wordCloud = document.getElementById('word-cloud')
 const startMenu = document.getElementById('start-menu')
 const startMenuButton = document.getElementById('start-menu-button')
-const startMenuItems = document.getElementsByClassName('start-menu-item')
+const settingsPanel = document.getElementById('settings-panel')
+const settingsButton = document.getElementById('settings-button')
 const buttonYouTube = document.getElementById('youtube-button')
 const youTubePlayer = document.getElementById('youtube-video')
 const youTubeWindow = document.getElementById('youtube-window')
@@ -80,73 +81,34 @@ youTubeWindowClose.addEventListener('click', function () {
   youTubeWindow.style.display = 'none'
 })
 
-function dragElement (elmnt) {
-  let pos1 = 0
-  let pos2 = 0
-  let pos3 = 0
-  let pos4 = 0
-  if (document.getElementById(elmnt.id + '-header')) {
-    // if present, the header is where you move the DIV from:
-    document.getElementById(elmnt.id + '-header').onmousedown = dragMouseDown
-    document.getElementById(elmnt.id + '-header').ontouchstart = dragTouchStart
-  } else {
-    // otherwise, move the DIV from anywhere inside the DIV:
-    elmnt.onmousedown = dragMouseDown
-    elmnt.ontouchstart = dragTouchStart
-  }
+function dragElement (panel) {
+  const header = panel.querySelector('.os-window-header')
+  let grabX = 0
+  let grabY = 0
 
-  function dragMouseDown (e) {
-    e = e || window.event
-    e.preventDefault()
-    // get the mouse cursor position at startup:
-    pos3 = e.clientX
-    pos4 = e.clientY
-    document.onmouseup = closeDragElement
-    document.onmousemove = elementDrag
-  }
+  // Consume the drag gesture so a touch browser can immediately accept the next tap.
+  header.addEventListener('touchstart', event => {
+    if (!event.target.closest('.os-window-close')) event.preventDefault()
+  }, { passive: false })
 
-  function dragTouchStart (e) {
-    e = e || window.event
-    e.preventDefault()
-    // get the touch position at startup:
-    pos3 = e.touches[0].clientX
-    pos4 = e.touches[0].clientY
-    document.ontouchend = closeDragElement
-    document.ontouchmove = elementDrag
-  }
+  header.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || event.target.closest('.os-window-close')) return
+    event.preventDefault()
+    const bounds = panel.getBoundingClientRect()
+    grabX = event.clientX - bounds.left
+    grabY = event.clientY - bounds.top
+    header.setPointerCapture(event.pointerId)
+  })
 
-  function elementDrag (e) {
-    e = e || window.event
-    e.preventDefault()
-    if (e.type === 'mousemove') {
-    // calculate the new cursor position:
-      pos1 = pos3 - e.clientX
-      pos2 = pos4 - e.clientY
-      pos3 = e.clientX
-      pos4 = e.clientY
-    } else if (e.type === 'touchmove') {
-      // calculate the new touch position:
-      pos1 = pos3 - e.touches[0].clientX
-      pos2 = pos4 - e.touches[0].clientY
-      pos3 = e.touches[0].clientX
-      pos4 = e.touches[0].clientY
-    }
-    // set the element's new position:
-    elmnt.style.top = (elmnt.offsetTop - pos2) + 'px'
-    elmnt.style.left = (elmnt.offsetLeft - pos1) + 'px'
-  }
-
-  function closeDragElement () {
-    // stop moving when mouse button is released:
-    document.onmouseup = null
-    document.onmousemove = null
-    // stop moving when touch is released:
-    document.ontouchend = null
-    document.ontouchmove = null
-  }
+  header.addEventListener('pointermove', event => {
+    if (!event.isPrimary || !header.hasPointerCapture(event.pointerId)) return
+    panel.style.setProperty('--drag-x', (event.clientX - grabX - panel.offsetLeft) + 'px')
+    panel.style.setProperty('--drag-y', (event.clientY - grabY - panel.offsetTop) + 'px')
+  })
 }
 
-dragElement(document.getElementById('youtube-window'))
+dragElement(youTubeWindow)
+dragElement(settingsPanel)
 
 awakenRobputerButton.addEventListener('click', () => {
   console.log('Start Click!')
@@ -167,17 +129,22 @@ awakenRobputerButton.addEventListener('click', () => {
   bootLoaderShow()
 })
 
-function closeStartMenu () {
+function closeStartMenu (selected = false) {
   if (startMenu.classList.contains('expanded')) {
     startMenu.classList.remove('expanded')
-    closeMenuSound.currentTime = 0
-    closeMenuSound.play()
+    startMenu.inert = true
+    startMenuButton.setAttribute('aria-expanded', 'false')
+    const sound = selected ? selectMenuSound : closeMenuSound
+    sound.currentTime = 0
+    sound.play()
   }
 }
 
 function openStartMenu () {
   if (!startMenu.classList.contains('expanded')) {
     startMenu.classList.add('expanded')
+    startMenu.inert = false
+    startMenuButton.setAttribute('aria-expanded', 'true')
     openMenuSound.currentTime = 0
     openMenuSound.play()
   }
@@ -192,18 +159,18 @@ function toggleStartMenu () {
 }
 
 document.addEventListener('click', function (event) {
-  if (startMenuButton.contains(event.target)) {
-    if (!startMenu.contains(event.target)) {
-      toggleStartMenu()
-    } else if ([...startMenuItems].some(item => item.contains(event.target))) {
-      selectMenuSound.currentTime = 0
-      selectMenuSound.play()
-      startMenu.classList.remove('expanded')
-    }
+  if (event.target === startMenuButton) {
+    toggleStartMenu()
+  } else if (startMenu.contains(event.target)) {
+    if (event.target.closest('.start-menu-item')) closeStartMenu(true)
   } else {
     closeStartMenu()
   }
 })
+
+settingsButton.addEventListener('click', () => settingsPanel.showModal())
+document.getElementById('settings-close').addEventListener('click', () => settingsPanel.close())
+settingsPanel.addEventListener('close', () => startMenuButton.focus())
 
 buttonYouTube.addEventListener('click', function () {
   youTubeWindow.style.display = 'block'
