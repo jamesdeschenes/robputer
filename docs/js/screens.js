@@ -110,6 +110,33 @@ function dragElement (panel) {
 dragElement(youTubeWindow)
 dragElement(settingsPanel)
 
+// The navigation can wrap when the viewport narrows or the desktop font loads.
+const partyLights = document.getElementById('office-party-lights')
+if (partyLights && window.elizaOfficeParty) {
+  const nav = document.querySelector('nav')
+  const measureNav = () => partyLights.style.setProperty('--nav-height', nav.offsetHeight + 'px')
+  const navObserver = new ResizeObserver(measureNav)
+  let midnightTimer
+
+  function syncOfficeParty () {
+    clearTimeout(midnightTimer)
+    const now = new Date()
+    partyLights.hidden = !window.elizaOfficeParty.isDecember(now)
+    navObserver.disconnect()
+    if (document.hidden) return
+    if (!partyLights.hidden) {
+      measureNav()
+      navObserver.observe(nav)
+    }
+    const midnight = new Date(now)
+    midnight.setHours(24, 0, 0, 0)
+    midnightTimer = setTimeout(syncOfficeParty, midnight - now)
+  }
+
+  document.addEventListener('visibilitychange', syncOfficeParty)
+  syncOfficeParty()
+}
+
 awakenRobputerButton.addEventListener('click', () => {
   console.log('Start Click!')
   // Play background music when the user clicks the start button

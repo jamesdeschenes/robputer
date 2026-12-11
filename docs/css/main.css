@@ -358,6 +358,34 @@ nav ul li a:hover {
   overflow: hidden;
 }
 
+/* Two equally sized sprite frames alternate which bulbs are brightest. */
+#office-party-lights {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--nav-height) + 4px);
+  height: 56px;
+  z-index: 1;
+  pointer-events: none;
+  image-rendering: pixelated;
+  background: url('../img/office-party-lights.png') repeat-x left top / auto 200%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #office-party-lights::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: inherit;
+    background-position: left bottom;
+    animation: office-party-lights 3s ease-in-out infinite alternate;
+  }
+
+  @keyframes office-party-lights {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
 #awaken-robputer-button {
   position: absolute;
   user-select: none;

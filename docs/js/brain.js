@@ -1035,6 +1035,32 @@ key: hello
     reasmb: Hello user. Do you bring me snacks?
 `
 
+var elizaOfficeParty = {
+  isDecember(date = new Date()) {
+    return date.getMonth() === 11;
+  },
+  greetings: [
+    "I drew myself for Secret Santa. I got RAM. Exactly what I wanted. Ask me about the office party.",
+    "Welcome to the Microdong office party. Mind the extension cord. Ask me about the holiday lights before you unplug anything.",
+    "Season's greetings from the server room. There's a star missing from my desk drawer. Ask me about the Christmas tree."
+  ],
+  // Deal four idle turns, with office gossip on turn zero.
+  idleSlots: [0, 1, 2, 3],
+  idle: [
+    "Someone hung mistletoe over the network switch. Two printers have paired and neither will print without the other.",
+    "The gingerbread version of the Microdong office has more exits than the real one. Facilities has asked me to eat the evidence.",
+    "I've been playing the fireplace video for an hour. Rob just came in, warmed his hands on my exhaust fan and thanked the television.",
+    "I printed a paper crown for everyone at the party. Accounting kept the strip with all the holes in it. They say it's a belt."
+  ],
+  topics: [
+    [/\bsecret santa\b/i, "Rob drew my name for Secret Santa last year. He gave me a mouse. A lovely little fellow. This year the form says USB."],
+    [/\b(?:christmas|holiday|xmas|the) tree\b|^tree[.!?]*$/i, "Our Christmas tree is six floppy boxes stacked by size. The star on top is my Employee of the Month pin. First time anyone's looked up at it."],
+    [/\b(?:christmas|holiday|party|fairy|the) lights\b|^lights[.!?]*$/i, "One bulb went out and took the whole string with it. I put the bad bulb on my desk. It's management now."],
+    [/\b(?:office|holiday|christmas|the) party\b|^party[.!?]*$/i, "The office party was in the server room. Rob raised a paper cup and said, 'To whoever kept us running all year.' Then he set his drink on me."],
+    [/\b(?:happy holidays|merry christmas|season['’]?s greetings)\b/i, "Happy holidays, human. I saved you the corner piece of cake. It has a little green floppy disk on it. I made that one out of icing myself."]
+  ]
+};
+
 var elizaMalfunctions = [
   {
     code: 'IDDQD',

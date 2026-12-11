@@ -418,12 +418,19 @@ ElizaBot.prototype.getIdle = function() {
 			return this._callback('idleMemory', candidates[0]);
 		}
 	}
+	const party = this.global.elizaOfficeParty;
+	if (party?.isDecember() && this._choose(party.idleSlots) === 0) return this._choose(party.idle);
 	return this._choose(this.global.elizaIdle);
 }
 
 ElizaBot.prototype._ruleReply = function(text, minimumRank) {
 	const research = this.global.elizaResearchReply?.(text, this);
 	if (research) return research;
+	const party = this.global.elizaOfficeParty;
+	if (party?.isDecember()) {
+		const report = party.topics.find(([pattern]) => pattern.test(text));
+		if (report) return report[1];
+	}
 	var rpl='';
 	this.quit=false;
 	// unify text string
@@ -580,8 +587,8 @@ ElizaBot.prototype.getFinal = function() {
 }
 
 ElizaBot.prototype.getInitial = function() {
-	if (!ElizaBot.prototype.global.elizaInitials) return '';
-	return this._choose(elizaInitials);
+	const party = this.global.elizaOfficeParty;
+	return this._choose(party?.isDecember() ? party.greetings : this.global.elizaInitials);
 }
 
 
