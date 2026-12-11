@@ -338,6 +338,10 @@ var elizaResearchReply = (() => {
     + "My directory lists the " + list.format(Object.values(orionFields).map(field => field.department))
     + ". Give me a name and I'll see what they're up to.";
 
+  const help = "Microdong put my user manual on a floppy. Then they gave me a CD drive. "
+    + "Ask me about my projects, type 'departments' for the directory, or try 'Neural Scanner' for a lab report. "
+    + "Ask 'specs' or 'what did it cost?' after a report if you want the figures.";
+
   function requestedDetail(query) {
     if (/\b(?:what happened|tell me the story|without (?:the )?(?:numbers|stats)|no (?:numbers|stats))\b/.test(query)) return "story";
     if (/\b(?:what|which) (?:research )?(?:level|field|branch|department)\b/.test(query)) return "placement";
@@ -389,11 +393,15 @@ var elizaResearchReply = (() => {
       const department = /^(?:department|office|committee) /.test(field[0]);
       if (department || research || orion || (field[0] !== "computer" && subject === field[0])) return fields.get(field[0]);
     }
-    if (/\bdepartments\b/.test(query) && (orion || /\b(?:research|microdong|your)\b/.test(query) || query === "departments")) return directory;
+    const request = query.replace(/^(?:(?:hey |ok )?robputer |please |(?:can|could|would) you )+/, "")
+      .replace(/ please$/, "").replace(/^(?:tell me about|show me|give me|list) (?:the |your )?/, "");
+    if (/^(?:help(?: me)?(?: with (?:research|projects))?|(?:research|projects?) help|what can (?:i ask you about|you do|you help me with))$/.test(request)) return help;
+    if (/\bdepartments\b/.test(query) && (orion || /\b(?:research|microdong|your)\b/.test(query) || request === "departments")) return directory;
     if (orion || /\b(?:tech(?:nology)? tree|research (?:fields|projects|departments))\b/.test(query)
-      || /\bwhat (?:are (?:you|we)|(?:is|s) (?:robputer|microdong(?: systems)?)) (?:researching|developing|working on)\b/.test(query)
+      || /\b(?:what|which) (?:projects? )?(?:are (?:you|we)|(?:is|s) (?:robputer|microdong(?: systems)?)) (?:researching|developing|working on)\b/.test(query)
+      || /^(?:(?:what|which) projects? do you have|do you have any projects)$/.test(request)
       || (/\b(?:research|researching|projects|technologies|r d)\b/.test(query) && /\b(?:robputer|microdong|your)\b/.test(query))
-      || /^(?:research|technologies|r d)$/.test(query)) return catalog;
+      || /^(?:research|(?:current |ongoing )?projects?|technologies|r d)$/.test(request)) return catalog;
     return null;
   };
 })();
